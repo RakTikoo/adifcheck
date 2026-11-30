@@ -4,6 +4,8 @@
 
 **Check a ham-radio log's contents — the values LoTW and eQSL actually reject — before you upload it.**
 
+![adifcheck terminal demo](docs/demo.gif)
+
 Every logger can write an ADIF file that is perfectly well-formed and still
 gets QSOs rejected on upload: a submode written in the MODE field, a band
 that disagrees with the frequency, a satellite contact with no propagation
