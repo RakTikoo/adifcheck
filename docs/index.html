@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why did LoTW or eQSL reject QSOs from a well-formed ADIF file? — adifcheck by RakTikoo</title>
+<meta name="description" content="Every logger can write an ADIF file that is perfectly well-formed and still gets QSOs rejected on upload. adifcheck checks a ham-radio log's contents — the values LoTW and eQSL actually reject — against the ADIF 3.1.8 specification's own tables, before you upload it.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "adifcheck by RakTikoo",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": "https://github.com/RakTikoo/adifcheck"
+}
+</script>
+</head>
+<body>
+
+<h1>Why did LoTW or eQSL reject QSOs from a well-formed ADIF file?</h1>
+
+<p><strong>Every logger can write an ADIF file that is perfectly
+well-formed and still gets QSOs rejected on upload: a submode
+written in the MODE field, a band that disagrees with the
+frequency, a satellite contact with no propagation mode, a date
+that isn't a date. The existing checkers look at the file's
+punctuation.</strong></p>
+
+<p><a href="https://github.com/RakTikoo/adifcheck">adifcheck</a>
+looks at its <em>meaning</em>: it validates every record against
+the ADIF 3.1.8 specification's own published tables — modes,
+submodes and their pairings, bands and their frequency ranges,
+dates, times, and the cross-field rules — and, optionally, against
+the documented acceptance rules of LoTW and eQSL. Each finding
+names the record, the field, what's wrong, and the source the rule
+comes from.</p>
+
+<h2>Install</h2>
+
+<pre><code>pip install git+https://github.com/RakTikoo/adifcheck</code></pre>
+
+<p>Requires Python ≥ 3.10. No dependencies — the standard library
+only — and everything runs offline: the specification tables are
+bundled as data files generated from ADIF's published exports.
+Other routes — a release wheel, pipx, uv, Homebrew, Scoop — are in
+the <a href="https://github.com/RakTikoo/adifcheck">repository</a>.</p>
+
+<h2>Demo (real output from the README)</h2>
+
+<pre><code>$ adifcheck examples/messy.adi --lotw --eqsl
+examples/messy.adi: 5 records, 8 errors, 1 warnings
+  record 1 (W1AW, 20261101): BAND: error: BAND=20m covers 14–14.35 MHz but FREQ=7.074 MHz disagrees; 7.074 MHz is in the 40M band [ADIF 3.1.8 §III.B]
+  record 2 (K7ABC, 20261301): QSO_DATE: error: '20261301' is not a valid date in YYYYMMDD form [ADIF 3.1.8 §III.C]
+  record 2 (K7ABC, 20261301): MODE: error: 'FT4' is not a mode in ADIF 3.1.8 — it is a submode of MFSK. Write MODE=MFSK with SUBMODE=FT4; as written, LoTW and eQSL will reject the record [ADIF 3.1.8 §III.B]
+  ...
+result: FAIL — 8 error(s) that will cause rejections or dropped records</code></pre>
+
+<p>A clean log is quiet: 4 records, 0 errors, 0 warnings —
+<code>result: clean — no findings</code>.</p>
+
+<h2>Guides</h2>
+
+<ul>
+  <li><a href="check-an-adif-log-before-uploading-to-lotw.html">How to check an ADIF log before uploading to LoTW or eQSL</a> — the core checks, the two rule packs, and the exit codes, with real output.</li>
+  <li><a href="numbers.html">Measured results</a> — the test count, the spec-table counts, and the zero-error pin on ADIF's official test files, taken from the repository README.</li>
+</ul>
+
+<h2>What this is not</h2>
+
+<p>Two grades of rule live in this tool, and the findings never
+blur them: the core is spec-proven from ADIF 3.1.8's own tables,
+while the <code>--lotw</code> / <code>--eqsl</code> packs are
+behaviour-based — they implement what the services document, which
+is a softer source than the spec, and pack findings cite their
+document, not the spec. Stated plainly, adifcheck does
+<strong>not</strong>:</p>
+
+<ul>
+  <li><strong>Decide things that are not in the file.</strong> Whether a callsign is really allocated, whether a satellite name is a real satellite, and which DXCC entity a callsign belongs to are external-database lookups, not properties of the file.</li>
+  <li><strong>See service-side state.</strong> LoTW callsign-certificate date ranges, whether the server has processed an upload yet, and your eQSL account profile are all outside the file.</li>
+  <li><strong>Apply regional band plans</strong> narrower than the ADIF band ranges — those are outside the spec, so outside this tool.</li>
+  <li><strong>Membership-check US counties.</strong> ADIF does not enumerate US counties; CNTY there is a free-form “STATE,county” string.</li>
+</ul>
+
+<p>The full limits list is in the
+<a href="https://github.com/RakTikoo/adifcheck">repository README</a>.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/adifcheck">adifcheck by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
