@@ -507,3 +507,73 @@ class TestCli(unittest.TestCase):
             name = fh.name
         self.assertEqual(run_cli(name), 0)
         self.assertEqual(run_cli(name, "--strict"), 1)
+
+class TestStdin(unittest.TestCase):
+    def run_stdin(self, data, *argv):
+        return subprocess.run(
+            [sys.executable, "-m", "adifcheck", *argv],
+            cwd=ROOT, input=data, capture_output=True)
+
+    def test_stdin_adi_summary_matches_the_file_form(self):
+        data = (ROOT / "examples" / "clean.adi").read_bytes()
+        from_file = subprocess.run(
+            [sys.executable, "-m", "adifcheck",
+             str(ROOT / "examples" / "clean.adi"), "--lotw", "--eqsl"],
+            cwd=ROOT, capture_output=True)
+        out = self.run_stdin(data, "-", "--lotw", "--eqsl")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(
+            out.stdout.decode().splitlines()[0].replace("(stdin):", "FILE:"),
+            from_file.stdout.decode().splitlines()[0].replace(
+                str(ROOT / "examples" / "clean.adi") + ":", "FILE:"))
+
+    def test_stdin_adx_is_detected_from_content(self):
+        # No filename to lean on: the <ADX> root decides the format.
+        data = (ROOT / "examples" / "sample.adx").read_bytes()
+        out = self.run_stdin(data, "-")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(b"(stdin): 2 records, 0 errors", out.stdout)
+
+    def test_stdin_adx_with_utf8_bom_is_still_adx(self):
+        data = b"\xef\xbb\xbf" + (ROOT / "examples" / "sample.adx").read_bytes()
+        out = self.run_stdin(data, "-")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(b"(stdin): 2 records, 0 errors", out.stdout)
+
+    def test_stdin_mixed_with_files_keeps_the_worst_exit_code(self):
+        data = (ROOT / "examples" / "clean.adi").read_bytes()
+        out = self.run_stdin(data, "-", str(ROOT / "examples" / "messy.adi"))
+        self.assertEqual(out.returncode, 1, out.stderr)
+        text = out.stdout.decode()
+        self.assertIn("(stdin): 4 records, 0 errors, 0 warnings", text)
+        self.assertIn("messy.adi: 5 records, 5 errors, 2 warnings", text)
+
+    def test_json_output_names_stdin(self):
+        out = self.run_stdin(
+            (ROOT / "examples" / "clean.adi").read_bytes(), "-", "--json")
+        self.assertEqual(json.loads(out.stdout)[0]["file"], "(stdin)")
+
+    def test_empty_stdin_is_a_one_line_error(self):
+        out = self.run_stdin(b"", "-")
+        self.assertEqual(out.returncode, 2)
+        self.assertEqual(out.stdout, b"")
+        lines = out.stderr.decode().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertNotIn("Traceback", lines[0])
+
+    def test_non_adif_stdin_is_a_one_line_error(self):
+        out = self.run_stdin(b"not a log at all\n", "-")
+        self.assertEqual(out.returncode, 2)
+        self.assertEqual(len(out.stderr.decode().splitlines()), 1)
+
+
+class TestParseBytes(unittest.TestCase):
+    def test_parse_bytes_sniffs_adx_from_content(self):
+        raw = (ROOT / "examples" / "sample.adx").read_bytes()
+        parsed = core.parse_bytes(raw, "(memory)")
+        self.assertEqual(len(parsed.records), 2)
+
+    def test_parse_bytes_sniffs_adi_from_content(self):
+        raw = (ROOT / "examples" / "clean.adi").read_bytes()
+        parsed = core.parse_bytes(raw, "(memory)")
+        self.assertEqual(len(parsed.records), 4)

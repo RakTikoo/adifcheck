@@ -2,6 +2,7 @@
 
 Usage:
   adifcheck FILE [FILE ...] [--lotw] [--eqsl] [--strict] [--json]
+  adifcheck - [--lotw] [--eqsl] [--strict] [--json]   # read stdin
 
 Exit codes: 0 = no errors (warnings allowed unless --strict),
 1 = errors found, 2 = a file could not be read at all.
@@ -24,7 +25,8 @@ def build_parser():
         description="Check an ADIF (.adi/.adx) ham-radio log's contents "
                     "against the ADIF 3.1.8 specification — the values "
                     "that get logs rejected — before you upload it.")
-    parser.add_argument("files", nargs="+", help="ADIF files to check")
+    parser.add_argument("files", nargs="+", help="ADIF files to check; "
+                        "'-' reads the log from standard input")
     parser.add_argument("--lotw", action="store_true",
                         help="also apply the LoTW rule pack (documented "
                              "behaviour: minimum fields, satellite "
@@ -40,8 +42,18 @@ def build_parser():
     return parser
 
 
+def read_stdin():
+    try:
+        return sys.stdin.buffer.read()
+    except (OSError, AttributeError) as exc:
+        raise AdifError(f"could not read standard input: {exc}")
+
+
 def check_one(path, packs):
-    parsed = core.parse_file(path)
+    if path == "-":
+        parsed = core.parse_bytes(read_stdin(), "(stdin)")
+    else:
+        parsed = core.parse_file(path)
     findings = core.check_parsed(parsed, packs)
     labels = {rec.number: core.record_label(rec) for rec in parsed.records}
     return parsed, findings, labels
@@ -71,11 +83,12 @@ def _main(argv=None):
     worst = 0
     json_out = []
     for path in args.files:
+        shown = "(stdin)" if path == "-" else path
         try:
             parsed, findings, labels = check_one(path, packs)
         except AdifError as exc:
             if args.json:
-                json_out.append({"file": path, "error": str(exc)})
+                json_out.append({"file": shown, "error": str(exc)})
             else:
                 print(f"error: {exc}", file=sys.stderr)
             worst = 2
@@ -86,7 +99,7 @@ def _main(argv=None):
             worst = max(worst, 1)
         if args.json:
             json_out.append({
-                "file": path,
+                "file": shown,
                 "records": len(parsed.records),
                 "errors": len(errors),
                 "warnings": len(warnings),
@@ -98,7 +111,7 @@ def _main(argv=None):
                 ],
             })
             continue
-        print(f"{path}: {len(parsed.records)} records, "
+        print(f"{shown}: {len(parsed.records)} records, "
               f"{len(errors)} errors, {len(warnings)} warnings")
         for f in findings:
             print(f.line(labels.get(f.record, "")))

@@ -309,22 +309,36 @@ def parse_adx(text):
     return parsed
 
 
-def parse_file(path):
-    p = Path(path)
-    if not p.is_file():
-        raise AdifError(f"file not found: {path}")
-    raw = p.read_bytes()
+def parse_bytes(raw, source, force_adx=False):
+    """Parse raw log bytes, sniffing ADI vs ADX from the content.
+
+    Shared by the named-file and standard-input paths, so a piped log
+    is detected the same way as a file: ADX is XML, so it is recognised
+    by its <ADX> root (after an optional BOM and XML prolog) rather than
+    by a file extension. ``source`` only names the input in error
+    messages. ``force_adx`` keeps the old behaviour for a file whose
+    extension is ``.adx``.
+    """
     if not raw.strip():
-        raise AdifError(f"file is empty: {path}")
-    # ADX is XML: sniff for the <ADX> root after an optional BOM and
-    # XML prolog, whatever the file is named. ElementTree takes the
-    # raw bytes and honours the document's own encoding declaration.
-    head = raw[:2048].decode("latin-1").lstrip("\ufeff \t\r\n")
-    if p.suffix.lower() == ".adx" or head.startswith("<ADX") \
+        raise AdifError(f"file is empty: {source}")
+    # ElementTree takes the raw bytes and honours the document's own
+    # encoding declaration. Drop a UTF-8 BOM before sniffing: a Latin-1
+    # view would otherwise show it as three printable bytes, not \ufeff.
+    head_bytes = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
+    head = head_bytes[:2048].decode("latin-1").lstrip("\ufeff \t\r\n")
+    if force_adx or head.startswith("<ADX") \
             or (head.startswith("<?xml") and "<ADX" in head):
         return parse_adx(raw)
     # ADI: parse a Latin-1 view so lengths count bytes (see parse_adi)
     return parse_adi(raw.decode("latin-1"))
+
+
+def parse_file(path):
+    p = Path(path)
+    if not p.is_file():
+        raise AdifError(f"file not found: {path}")
+    return parse_bytes(p.read_bytes(), path,
+                       force_adx=p.suffix.lower() == ".adx")
 
 
 # ---------------------------------------------------------------- helpers
