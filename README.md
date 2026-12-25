@@ -89,6 +89,7 @@ result: clean — no findings
 
 ```
 adifcheck FILE [FILE ...] [--lotw] [--eqsl] [--strict] [--json]
+adifcheck - [--lotw] [--eqsl] [--strict] [--json]
 ```
 
 - `FILE` — one or more ADIF logs, `.adi` or `.adx` (XML) format.
@@ -96,6 +97,11 @@ adifcheck FILE [FILE ...] [--lotw] [--eqsl] [--strict] [--json]
   digits produce syntax findings before integer conversion. Leading-zero
   lengths up to that limit can be imported. The digit limit is a tool
   safeguard, not a limit imposed by the ADIF specification.
+- `-` — read the log from standard input instead of a file, so a log
+  exported by another tool can be checked without writing it to disk
+  first (`some-logger --export - | adifcheck - --lotw`). With no
+  filename to lean on, ADI vs ADX is decided by the content. `-` can be
+  mixed with real filenames in one run.
 - `--lotw` — add the LoTW rule pack: the minimum fields become errors,
   satellite name/propagation-mode mismatches become errors, and duplicate
   QSOs (same call, date, minute, band, mode) are flagged.
