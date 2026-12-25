@@ -15,7 +15,7 @@ import argparse
 import json
 import sys
 
-from . import core
+from . import __version__, core
 from .core import AdifError
 
 
@@ -25,6 +25,8 @@ def build_parser():
         description="Check an ADIF (.adi/.adx) ham-radio log's contents "
                     "against the ADIF 3.1.8 specification — the values "
                     "that get logs rejected — before you upload it.")
+    parser.add_argument("--version", action="version",
+                        version=f"adifcheck {__version__}")
     parser.add_argument("files", nargs="+", help="ADIF files to check; "
                         "'-' reads the log from standard input")
     parser.add_argument("--lotw", action="store_true",
