@@ -577,3 +577,12 @@ class TestParseBytes(unittest.TestCase):
         raw = (ROOT / "examples" / "clean.adi").read_bytes()
         parsed = core.parse_bytes(raw, "(memory)")
         self.assertEqual(len(parsed.records), 4)
+
+class TestVersion(unittest.TestCase):
+    def test_version_flag_prints_package_version(self):
+        from adifcheck import __version__
+        out = subprocess.run(
+            [sys.executable, "-m", "adifcheck", "--version"],
+            cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), f"adifcheck {__version__}")
