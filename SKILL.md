@@ -14,8 +14,10 @@ adifcheck validates the *contents* of ADIF log files (`.adi` and `.adx`), not ju
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/adifcheck
+pip install adifcheck
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/adifcheck`
 
 This provides the `adifcheck` command.
 

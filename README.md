@@ -20,8 +20,10 @@ field, what's wrong, and the source the rule comes from.
 ## Install
 
 ```console
-$ pip install git+https://github.com/RakTikoo/adifcheck
+$ pip install adifcheck
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/adifcheck`
 
 Requires Python ≥ 3.10. No dependencies — the standard library only — and
 everything runs **offline**: the specification tables are bundled as data
