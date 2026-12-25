@@ -36,11 +36,11 @@ adifcheck mylog.adi --lotw --eqsl
 adifcheck mylog.adi --lotw --eqsl --json
 ```
 
-Several files can be given at once. `--lotw` adds LoTW's documented rules (minimum fields, satellite name/propagation mismatches, duplicate QSOs); `--eqsl` adds eQSL's published content rules (minimum contents, length limits, and eQSL's own mode/band tables, which differ from ADIF's). `--strict` makes warnings fail the run too.
+Several files can be given at once. A filename of `-` reads the log from standard input instead, which is handy when another tool exports straight into the check (`some-logger --export - | adifcheck - --lotw`); the format is then detected from the content, and `-` can be mixed with real filenames. `--lotw` adds LoTW's documented rules (minimum fields, satellite name/propagation mismatches, duplicate QSOs); `--eqsl` adds eQSL's published content rules (minimum contents, length limits, and eQSL's own mode/band tables, which differ from ADIF's). `--strict` makes warnings fail the run too.
 
 ## Reading the results
 
-Each file gets a summary line (`file: N records, E errors, W warnings`), then one line per finding: `record N (CALL, DATE): FIELD: error|warning: message [source of the rule]`. The last line is the verdict: `result: clean — no findings`, `result: no errors; warnings above are worth a look`, or `result: FAIL — ...`. The exit code matches:
+Each file gets a summary line (`file: N records, E errors, W warnings`; a log read from `-` is reported as `(stdin)`), then one line per finding: `record N (CALL, DATE): FIELD: error|warning: message [source of the rule]`. The last line is the verdict: `result: clean — no findings`, `result: no errors; warnings above are worth a look`, or `result: FAIL — ...`. The exit code matches:
 
 - `0` — clean: no errors (and, under `--strict`, no warnings either).
 - `1` — errors found; these are the records an upload service would reject or drop.
