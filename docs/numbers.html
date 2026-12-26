@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Measured results — adifcheck by RakTikoo</title>
-<meta name="description" content="adifcheck's own numbers, taken from the repository README on 2026-12-22: 61 tests, core tables of 33 bands, 91 modes, 188 submodes and 185 fields from ADIF 3.1.8, and zero errors on 6,202 generated records from ADIF's official test QSO files.">
+<meta name="description" content="adifcheck's own numbers, taken from the repository README on 2026-12-26: 80 tests, core tables of 33 bands, 91 modes, 188 submodes and 185 fields from ADIF 3.1.8, and zero errors on 6,202 generated records from ADIF's official test QSO files.">
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.7rem; line-height: 1.25; }
@@ -24,13 +24,13 @@
 
 <p>These are adifcheck's own numbers, taken from the
 <a href="https://github.com/RakTikoo/adifcheck">repository</a>
-README on 2026-12-22 (adifcheck 0.1.0).</p>
+README on 2026-12-26 (adifcheck 0.1.0).</p>
 
 <h2>The test suite</h2>
 
 <table>
   <tr><th>Measure</th><th>Count</th></tr>
-  <tr><td>Tests (stdlib <code>unittest</code>)</td><td>61</td></tr>
+  <tr><td>Tests (stdlib <code>unittest</code>)</td><td>80</td></tr>
   <tr><td>Version</td><td>0.1.0</td></tr>
   <tr><td>Errors on ADIF's official 3.1.8 test QSO files (6,202 generated records, both <code>.adi</code> and <code>.adx</code>)</td><td>0</td></tr>
   <tr><td>Planted-error corpus</td><td>23 records, one known problem each — all must be caught; its 3 clean records must stay silent</td></tr>
@@ -38,7 +38,7 @@ README on 2026-12-22 (adifcheck 0.1.0).</p>
 
 <pre><code>$ python3 run_tests.py</code></pre>
 
-<p>Per the README, the 61 tests cover: the spec-data pins, zero
+<p>Per the README, the 80 tests cover: the spec-data pins, zero
 errors on ADIF's official test files in both formats, the
 planted-error corpus, every core rule on synthetic records, both
 rule packs, parser edge cases, and CLI exit codes / JSON

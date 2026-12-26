@@ -88,11 +88,17 @@ result: clean — no findings
 ## Usage
 
 ```
-adifcheck FILE [FILE ...] [--lotw] [--eqsl] [--strict] [--json]
+adifcheck FILE_OR_DIR [FILE_OR_DIR ...] [--lotw] [--eqsl] [--strict] [--json]
 adifcheck - [--lotw] [--eqsl] [--strict] [--json]
 ```
 
-- `FILE` — one or more ADIF logs, `.adi` or `.adx` (XML) format.
+- `FILE` — one or more ADIF logs, `.adi` or `.adx` (XML) format, or a
+  directory. A directory checks every `.adi` and `.adx` file directly
+  inside it (not recursive), in sorted filename order, each reported
+  under its own path; hidden files (leading dot) are skipped. A
+  directory with no logs is a one-line error, exit 2. The run's exit
+  code is the worst of the set, and one unreadable file does not stop
+  the others.
   As a parser resource limit, ADI field-length tokens longer than 10
   digits produce syntax findings before integer conversion. Leading-zero
   lengths up to that limit can be imported. The digit limit is a tool
@@ -249,7 +255,7 @@ This repo ships a [SKILL.md](SKILL.md) written to the Agent Skills open standard
 $ python3 run_tests.py
 ```
 
-61 tests (stdlib `unittest`): the spec-data pins (counts, submode→mode
+80 tests (stdlib `unittest`): the spec-data pins (counts, submode→mode
 integrity, non-empty import-only/deleted sets), zero errors on ADIF's
 official 3.1.8 test QSO files in both formats, a planted-error corpus
 (23 records, one known problem each across every claimed check class —
@@ -257,7 +263,7 @@ all must be caught, and its 3 clean records must stay silent), every
 core rule on synthetic records, both rule packs, parser edge cases
 (length mismatches, missing `<EOR>`, multiline values, header-less
 files, malformed ADX, hostile length specifiers), and CLI exit codes /
-JSON output. An independent adversarial review of v0.1.0 is in
+JSON output / directory arguments. An independent adversarial review of v0.1.0 is in
 `REVIEW.md`, with its findings and their resolutions.
 
 One honest consequence of the packs being behaviour-based: with
