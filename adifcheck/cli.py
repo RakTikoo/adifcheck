@@ -1,8 +1,11 @@
 """Command-line interface for adifcheck.
 
 Usage:
-  adifcheck FILE [FILE ...] [--lotw] [--eqsl] [--strict] [--json]
+  adifcheck FILE_OR_DIR [FILE_OR_DIR ...] [--lotw] [--eqsl] [--strict] [--json]
   adifcheck - [--lotw] [--eqsl] [--strict] [--json]   # read stdin
+
+A directory argument checks every .adi and .adx file directly inside it
+(not recursive), in sorted filename order, skipping hidden files.
 
 Exit codes: 0 = no errors (warnings allowed unless --strict),
 1 = errors found, 2 = a file could not be read at all.
@@ -13,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from . import core
@@ -25,8 +29,9 @@ def build_parser():
         description="Check an ADIF (.adi/.adx) ham-radio log's contents "
                     "against the ADIF 3.1.8 specification — the values "
                     "that get logs rejected — before you upload it.")
-    parser.add_argument("files", nargs="+", help="ADIF files to check; "
-                        "'-' reads the log from standard input")
+    parser.add_argument("files", nargs="+", help="ADIF files or directories "
+                        "of .adi/.adx logs to check; '-' reads the log from "
+                        "standard input")
     parser.add_argument("--lotw", action="store_true",
                         help="also apply the LoTW rule pack (documented "
                              "behaviour: minimum fields, satellite "
@@ -47,6 +52,32 @@ def read_stdin():
         return sys.stdin.buffer.read()
     except (OSError, AttributeError) as exc:
         raise AdifError(f"could not read standard input: {exc}")
+
+
+def expand_inputs(files):
+    """Turn directory arguments into (path, error) pairs for their logs.
+
+    A directory yields its .adi/.adx files directly inside it, sorted by
+    filename, with hidden files skipped. A directory with no logs yields
+    one error instead.
+    """
+    expanded = []
+    for path in files:
+        if path != "-" and os.path.isdir(path):
+            names = sorted(
+                name for name in os.listdir(path)
+                if not name.startswith(".")
+                and os.path.splitext(name)[1].lower() in (".adi", ".adx")
+                and os.path.isfile(os.path.join(path, name)))
+            if not names:
+                expanded.append(
+                    (path, f"no .adi or .adx files in directory: {path}"))
+                continue
+            for name in names:
+                expanded.append((os.path.join(path, name), None))
+        else:
+            expanded.append((path, None))
+    return expanded
 
 
 def check_one(path, packs):
@@ -82,8 +113,15 @@ def _main(argv=None):
 
     worst = 0
     json_out = []
-    for path in args.files:
+    for path, problem in expand_inputs(args.files):
         shown = "(stdin)" if path == "-" else path
+        if problem is not None:
+            if args.json:
+                json_out.append({"file": shown, "error": problem})
+            else:
+                print(f"error: {problem}", file=sys.stderr)
+            worst = 2
+            continue
         try:
             parsed, findings, labels = check_one(path, packs)
         except AdifError as exc:

@@ -508,6 +508,85 @@ class TestCli(unittest.TestCase):
         self.assertEqual(run_cli(name), 0)
         self.assertEqual(run_cli(name, "--strict"), 1)
 
+class TestDirectory(unittest.TestCase):
+    def run_dir(self, *argv):
+        return subprocess.run(
+            [sys.executable, "-m", "adifcheck", *argv],
+            cwd=ROOT, capture_output=True, text=True)
+
+    def test_examples_directory_checks_each_log_in_sorted_order(self):
+        out = self.run_dir(str(ROOT / "examples"))
+        self.assertEqual(out.returncode, 1, out.stderr)
+        self.assertEqual(out.stderr, "")
+        text = out.stdout
+        blocks = [f"{ROOT / 'examples' / name}:" for name in
+                  ("clean.adi", "messy.adi", "sample.adx")]
+        positions = [text.index(block) for block in blocks]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("4 records, 0 errors, 0 warnings", text)
+        self.assertIn("5 records, 5 errors, 2 warnings", text)
+        self.assertIn("2 records, 0 errors, 0 warnings", text)
+
+    def test_mixed_directory_ignores_other_files_and_keeps_exit_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "a_clean.adi").write_bytes(
+                (ROOT / "examples" / "clean.adi").read_bytes())
+            (d / "b_messy.adi").write_bytes(
+                (ROOT / "examples" / "messy.adi").read_bytes())
+            (d / "notes.txt").write_text("not a log\n")
+            (d / ".hidden.adi").write_bytes(
+                (ROOT / "examples" / "messy.adi").read_bytes())
+            (d / "nested").mkdir()
+            (d / "nested" / "deep.adi").write_bytes(
+                (ROOT / "examples" / "messy.adi").read_bytes())
+            out = self.run_dir(str(d))
+        self.assertEqual(out.returncode, 1, out.stderr)
+        self.assertIn("a_clean.adi:", out.stdout)
+        self.assertIn("b_messy.adi:", out.stdout)
+        self.assertNotIn("notes.txt", out.stdout)
+        self.assertNotIn(".hidden.adi", out.stdout)
+        self.assertNotIn("deep.adi", out.stdout)
+        self.assertLess(out.stdout.index("a_clean.adi:"),
+                        out.stdout.index("b_messy.adi:"))
+
+    def test_directory_without_logs_is_a_one_line_error_exit_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "notes.txt").write_text("not a log\n")
+            out = self.run_dir(str(d))
+        self.assertEqual(out.returncode, 2)
+        self.assertEqual(out.stdout, "")
+        lines = out.stderr.splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertNotIn("Traceback", lines[0])
+        self.assertIn("no .adi or .adx files in directory", lines[0])
+
+    def test_unreadable_file_does_not_stop_a_directory_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "ok.adi").write_bytes(
+                (ROOT / "examples" / "clean.adi").read_bytes())
+            out = self.run_dir(str(d), str(d / "missing.adi"))
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("ok.adi:", out.stdout)
+        self.assertIn("4 records, 0 errors", out.stdout)
+        self.assertEqual(len(out.stderr.splitlines()), 1)
+        self.assertIn("missing.adi", out.stderr)
+
+    def test_json_directory_output_lists_each_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "ok.adi").write_bytes(
+                (ROOT / "examples" / "clean.adi").read_bytes())
+            out = self.run_dir(str(d), "--json")
+            expected = [str(d / "ok.adi")]
+        self.assertEqual(out.returncode, 0, out.stderr)
+        data = json.loads(out.stdout)
+        self.assertEqual([entry["file"] for entry in data], expected)
+        self.assertEqual(data[0]["records"], 4)
+
+
 class TestStdin(unittest.TestCase):
     def run_stdin(self, data, *argv):
         return subprocess.run(

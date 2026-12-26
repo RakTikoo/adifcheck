@@ -36,7 +36,7 @@ adifcheck mylog.adi --lotw --eqsl
 adifcheck mylog.adi --lotw --eqsl --json
 ```
 
-Several files can be given at once. A filename of `-` reads the log from standard input instead, which is handy when another tool exports straight into the check (`some-logger --export - | adifcheck - --lotw`); the format is then detected from the content, and `-` can be mixed with real filenames. `--lotw` adds LoTW's documented rules (minimum fields, satellite name/propagation mismatches, duplicate QSOs); `--eqsl` adds eQSL's published content rules (minimum contents, length limits, and eQSL's own mode/band tables, which differ from ADIF's). `--strict` makes warnings fail the run too.
+Several files can be given at once. A directory argument checks every `.adi` and `.adx` file directly inside it (not recursive), in sorted filename order, skipping hidden files; a directory with no logs is a one-line error and exit code 2. A filename of `-` reads the log from standard input instead, which is handy when another tool exports straight into the check (`some-logger --export - | adifcheck - --lotw`); the format is then detected from the content, and `-` can be mixed with real filenames. `--lotw` adds LoTW's documented rules (minimum fields, satellite name/propagation mismatches, duplicate QSOs); `--eqsl` adds eQSL's published content rules (minimum contents, length limits, and eQSL's own mode/band tables, which differ from ADIF's). `--strict` makes warnings fail the run too.
 
 ## Reading the results
 
