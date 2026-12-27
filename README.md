@@ -234,9 +234,9 @@ Rule-by-rule limits:
   membership-checked. (This limit is what's left after the check was
   built and proven against the spec's own test files; the earlier plan
   to skip subdivision checking entirely was dropped.)
-- **CONTEST_ID is not checked against the Contest ID enumeration** — the
-  spec types the field as String (the enumeration is advisory), and the
-  ADX schema skips it too.
+- **CONTEST_ID is advisory** — the spec types the field as String, not
+  Enumeration. Values outside the ADIF 3.1.8 Contest ID table produce a
+  warning about a possible typo, never an error.
 - **Free text between records is ignored.** ADIF's own test files
   interleave annotation lines between records, and many loggers emit
   comments; adifcheck checks field contents, not commentary.
