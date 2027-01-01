@@ -445,6 +445,13 @@ def check_record(rec, parsed, packs):
                         f"{value!r} is import-only in the {info['enum']} "
                         f"enumeration: accepted when reading old files, "
                         f"but it should not be written in new logs", REF_ENUM)
+        elif name == "CONTEST_ID":
+            # ADIF declares this field as String; its Contest ID table is
+            # advisory, unlike fields whose datatype is Enumeration.
+            if value.upper() not in SPEC["enums"]["Contest_ID"]["values"]:
+                add("warning", name, "contest-id",
+                    f"{value!r} is not in the Contest ID enumeration "
+                    "and may be a typo", "ADIF 3.1.8 §III.B.5")
         elif dtype == "Date":
             if not _valid_date(value):
                 add("error", name, "date",

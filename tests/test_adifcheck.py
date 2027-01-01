@@ -160,6 +160,21 @@ class TestCoreRules(unittest.TestCase):
     def _errors(self, text, packs=frozenset()):
         return [f for f in check_text(text, packs) if f.severity == "error"]
 
+    def test_contest_id_advisory_enumeration(self):
+        fields = dict(CALL="W1AW", QSO_DATE="20261101", TIME_ON="1800",
+                      BAND="20m", MODE="SSB")
+        for value in ("ARRL-FIELD-DAY", "arrl-field-day"):
+            with self.subTest(value=value):
+                findings = check_text(one_record(**fields, CONTEST_ID=value))
+                self.assertEqual([f for f in findings if f.field == "CONTEST_ID"], [])
+        findings = check_text(one_record(**fields, CONTEST_ID="ARRL-FIED-DAY"))
+        contest = [f for f in findings if f.field == "CONTEST_ID"]
+        self.assertEqual(len(contest), 1)
+        self.assertEqual(contest[0].severity, "warning")
+        self.assertIn("Contest ID enumeration", contest[0].message)
+        self.assertIn("typo", contest[0].message)
+        self.assertFalse(any(f.severity == "error" for f in findings))
+
     def test_bad_band(self):
         fs = self._errors(one_record(CALL="W1AW", QSO_DATE="20261101",
                                      TIME_ON="1800", BAND="25m", MODE="SSB"))
@@ -489,6 +504,24 @@ class TestCorpus(unittest.TestCase):
 
 
 class TestCli(unittest.TestCase):
+    def test_contest_id_warning_exit_code(self):
+        text = one_record(CALL="W1AW", QSO_DATE="20261101", TIME_ON="1800",
+                          BAND="20m", MODE="SSB", CONTEST_ID="ARRL-FIED-DAY")
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "contest.adi"
+            src.write_text(text, encoding="utf-8")
+            for strict, expected in ((False, 0), (True, 1)):
+                with self.subTest(strict=strict):
+                    args = [sys.executable, "-m", "adifcheck", "--json", str(src)]
+                    if strict:
+                        args.append("--strict")
+                    result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    data = json.loads(result.stdout)[0]
+                    self.assertEqual(data["errors"], 0)
+                    self.assertEqual(data["warnings"], 1)
+                    self.assertEqual(data["findings"][0]["field"], "CONTEST_ID")
+
     def test_json_output_parses(self):
         out = subprocess.run(
             [sys.executable, "-m", "adifcheck", "--json", "--lotw", "--eqsl",
