@@ -622,16 +622,26 @@ def _check_dates(rec, add):
 def _check_subdivisions(rec, add):
     # A STATE/CNTY code is legal only for its own DXCC entity, so the
     # check runs only when the entity is present AND the spec defines
-    # a subdivision table for it. Most entities define none, and US
-    # counties are not enumerated by ADIF at all (CNTY there is a
-    # free-form "STATE,county" string) — those stay unchecked.
+    # a subdivision table for it. A missing entity gets a warning, so
+    # the skipped check is not mistaken for a passed one. Most entities
+    # define none, and US counties are not enumerated by ADIF at all
+    # (CNTY there is a free-form "STATE,county" string) — those stay
+    # unchecked.
     for s_field, d_field, table in (
             ("STATE", "DXCC", SPEC["subdivisions"]),
             ("MY_STATE", "MY_DXCC", SPEC["subdivisions"]),
             ("CNTY", "DXCC", SPEC["subdivisions_secondary"]),
             ("MY_CNTY", "MY_DXCC", SPEC["subdivisions_secondary"])):
         s_val, entity = rec.get(s_field), rec.get(d_field)
-        if not s_val or not entity or entity.strip() not in table:
+        if not s_val:
+            continue
+        if not entity or not entity.strip():
+            if s_val.strip():
+                add("warning", s_field, "subdivision-unchecked",
+                    f"{s_field}={s_val} was not checked: the record has no "
+                    f"{d_field} entity to check it against", REF_ENUM)
+            continue
+        if entity.strip() not in table:
             continue
         entry = table[entity.strip()]
         if s_val.upper() not in {v.upper() for v in entry["values"]}:
