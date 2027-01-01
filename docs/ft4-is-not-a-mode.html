@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>'FT4' is not a mode — adifcheck by RakTikoo</title>
+<meta name="description" content="A log that records MODE=FT4 is rejected by LoTW and eQSL: in ADIF 3.1.8, FT4 is a submode of MFSK, not a mode. How to spot it in an .adi file, the two-field form the services accept, and the check that catches it before upload.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>'FT4' is not a mode</h1>
+
+<p>The QSO happened, the log looks right, and the upload is
+rejected anyway. A common cause is one field: the record says
+<code>MODE=FT4</code>. In ADIF 3.1.8 there is no such mode — FT4
+is a <em>submode</em> of MFSK — and as written, LoTW and eQSL
+reject the record. This page is that failure in detail, with
+<a href="https://github.com/RakTikoo/adifcheck">adifcheck by
+RakTikoo</a> as the check that catches it before upload.</p>
+
+<h2>Why it happens</h2>
+
+<p>On the air and in the logging software's own menus, FT4 is
+simply the mode the contact was made in, so the log records it as
+one. ADIF's tables draw the line differently: the Mode enumeration
+in §III.B holds the broad families, and FT4 sits one level down,
+as a submode of MFSK — the same place FT8 sits. A record that puts
+a submode in the <code>MODE</code> field does not match the
+specification's tables, and the upload services check against
+those tables.</p>
+
+<h2>How to spot it, and the form that is accepted</h2>
+
+<p>Search the <code>.adi</code> file for
+<code>&lt;MODE:3&gt;FT4</code>. The form the services accept
+splits the same fact across two fields:</p>
+
+<pre><code>&lt;MODE:4&gt;MFSK &lt;SUBMODE:3&gt;FT4</code></pre>
+
+<p>The pairing matters in both directions: a
+<code>SUBMODE</code> must belong to the record's
+<code>MODE</code>, so <code>MODE=SSB</code> with
+<code>SUBMODE=FT4</code> is rejected for the same reason — the
+pairing is not in the spec.</p>
+
+<h2>The check</h2>
+
+<p>adifcheck tests every record's <code>MODE</code> and
+<code>SUBMODE</code> against ADIF 3.1.8's own tables. On a
+one-record log carrying <code>MODE=FT4</code>, a real run
+prints:</p>
+
+<pre><code>$ adifcheck ft4.adi
+ft4.adi: 1 records, 1 errors, 0 warnings
+  record 1 (K7ABC, 20261101): MODE: error: 'FT4' is not a mode in ADIF 3.1.8 — it is a submode of MFSK. Write MODE=MFSK with SUBMODE=FT4; as written, LoTW and eQSL will reject the record [ADIF 3.1.8 §III.B]
+result: FAIL — 1 error(s) that will cause rejections or dropped records</code></pre>
+
+<p>The finding names the record, the field, the correction, and
+the spec section it comes from. The same check covers the rest of
+the value-level failures — a BAND that disagrees with the FREQ, a
+date that is not a date, a band name that is not in the
+enumeration — and the LoTW and eQSL rule packs add each service's
+own documented acceptance rules. The full procedure is on the
+<a href="check-an-adif-log-before-uploading-to-lotw.html">how to
+check an ADIF log</a> page. Install it with:</p>
+
+<pre><code>pip install adifcheck</code></pre>
+
+<h2>Honest limits</h2>
+
+<p>The core checks are spec-proven, from ADIF 3.1.8's own tables;
+the LoTW and eQSL packs implement documented behaviour, a softer
+oracle, and their findings cite their document rather than the
+spec. Callsign allocation, real satellites, service-side state
+and regional band plans cannot be decided from the file alone, and
+adifcheck does not pretend otherwise. The full limits list is on
+the <a href="index.html">index page</a>; the numbers behind this
+page are on the <a href="numbers.html">measured results</a>
+page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/adifcheck">adifcheck by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
