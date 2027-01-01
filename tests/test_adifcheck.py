@@ -480,10 +480,34 @@ class TestSubdivisions(unittest.TestCase):
             CALL="W1AW", QSO_DATE="20261101", TIME_ON="1800", BAND="20m",
             MODE="SSB", DXCC="291", STATE="CA")), [])
 
-    def test_state_without_dxcc_is_not_checked(self):
-        self.assertEqual(check_text(one_record(
-            CALL="W1AW", QSO_DATE="20261101", TIME_ON="1800", BAND="20m",
-            MODE="SSB", STATE="XX")), [])
+    BASE = dict(CALL="W1AW", QSO_DATE="20261101", TIME_ON="1800",
+                BAND="20m", MODE="SSB")
+    PAIRS = (("STATE", "DXCC"), ("MY_STATE", "MY_DXCC"),
+             ("CNTY", "DXCC"), ("MY_CNTY", "MY_DXCC"))
+
+    def test_missing_entity_warns_that_the_field_was_not_checked(self):
+        for field, entity in self.PAIRS:
+            with self.subTest(field=field):
+                findings = check_text(one_record(**self.BASE, **{field: "XX"}))
+                self.assertEqual(
+                    [(f.severity, f.field, f.rule) for f in findings],
+                    [("warning", field, "subdivision-unchecked")])
+                self.assertIn("was not checked", findings[0].message)
+                self.assertIn(f"no {entity} entity", findings[0].message)
+
+    def test_entity_of_the_other_station_does_not_count(self):
+        findings = check_text(one_record(
+            **self.BASE, MY_DXCC="291", STATE="CA"))
+        self.assertEqual([f.rule for f in findings], ["subdivision-unchecked"])
+
+    def test_entity_without_a_table_gets_no_warning(self):
+        entity = "246"
+        for table in ("subdivisions", "subdivisions_secondary"):
+            self.assertNotIn(entity, core.SPEC[table])
+        for field, d_field in self.PAIRS:
+            with self.subTest(field=field):
+                self.assertEqual(check_text(one_record(
+                    **self.BASE, **{d_field: entity, field: "XX"})), [])
 
 
 class TestCorpus(unittest.TestCase):
@@ -521,6 +545,33 @@ class TestCli(unittest.TestCase):
                     self.assertEqual(data["errors"], 0)
                     self.assertEqual(data["warnings"], 1)
                     self.assertEqual(data["findings"][0]["field"], "CONTEST_ID")
+
+    def test_unchecked_subdivision_in_text_and_json(self):
+        base = dict(CALL="W1AW", QSO_DATE="20261101", TIME_ON="180000",
+                    BAND="20m", MODE="SSB", STATE="CA")
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "state.adi"
+
+            def run(*flags):
+                return subprocess.run(
+                    [sys.executable, "-m", "adifcheck", *flags, str(src)],
+                    cwd=ROOT, capture_output=True, text=True)
+
+            src.write_text(one_record(**base), encoding="utf-8")
+            plain, as_json = run(), run("--json")
+            self.assertEqual((plain.returncode, as_json.returncode), (0, 0))
+            self.assertEqual(run("--strict").returncode, 1)
+            self.assertIn("STATE=CA was not checked", plain.stdout)
+            data = json.loads(as_json.stdout)[0]
+            self.assertEqual((data["errors"], data["warnings"]), (0, 1))
+            self.assertEqual(data["findings"][0]["rule"],
+                             "subdivision-unchecked")
+
+            src.write_text(one_record(**base, DXCC="291"), encoding="utf-8")
+            plain, as_json = run("--strict"), run("--json")
+            self.assertEqual((plain.returncode, as_json.returncode), (0, 0))
+            self.assertNotIn("not checked", plain.stdout)
+            self.assertEqual(json.loads(as_json.stdout)[0]["findings"], [])
 
     def test_json_output_parses(self):
         out = subprocess.run(

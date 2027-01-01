@@ -228,8 +228,9 @@ Rule-by-rule limits:
 - **Subdivision checks need the DXCC entity in the record.** STATE and
   CNTY are checked when the record carries DXCC/MY_DXCC *and* the spec
   defines a subdivision table for that entity. Without the entity field
-  there is nothing honest to check against, and most entities define no
-  table. US counties are not enumerated by ADIF at all — CNTY there is a
+  there is nothing honest to check against, so each such field gets a
+  warning that it was not checked. Most entities define no table, and
+  those get no warning. US counties are not enumerated by ADIF at all — CNTY there is a
   free-form "STATE,county" string — so US CNTY values are never
   membership-checked. (This limit is what's left after the check was
   built and proven against the spec's own test files; the earlier plan
