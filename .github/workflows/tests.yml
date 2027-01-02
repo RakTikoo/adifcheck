@@ -14,3 +14,51 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .
       - run: python run_tests.py
+
+  web-hash:
+    name: Web checker package is byte-identical
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare shipped web package against the real package
+        run: |
+          fail=0
+          for f in adifcheck/*.py; do
+            base=$(basename "$f")
+            if ! cmp -s "$f" "docs/py/adifcheck/$base"; then
+              echo "MISMATCH: $f != docs/py/adifcheck/$base"; fail=1
+            fi
+          done
+          for f in docs/py/adifcheck/*.py; do
+            base=$(basename "$f")
+            if [ ! -f "adifcheck/$base" ]; then
+              echo "EXTRA in web package: $f"; fail=1
+            fi
+          done
+          for f in adifcheck/data/*.json; do
+            base=$(basename "$f")
+            if ! cmp -s "$f" "docs/py/adifcheck/data/$base"; then
+              echo "MISMATCH: $f != docs/py/adifcheck/data/$base"; fail=1
+            fi
+          done
+          exit $fail
+
+  web-parity:
+    name: Web checker parity (Pyodide vs CPython)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Pyodide 0.27.7 (the version the page loads)
+        run: |
+          mkdir -p /tmp/pyodide-env && cd /tmp/pyodide-env
+          npm init -y >/dev/null && npm install pyodide@0.27.7
+      - name: Expected results from CPython
+        run: python tools/web_parity_expected.py > /tmp/expected.json
+      - name: Browser-engine results must match exactly
+        run: PYODIDE_DIR=/tmp/pyodide-env/node_modules/pyodide node tools/web_parity.mjs /tmp/expected.json

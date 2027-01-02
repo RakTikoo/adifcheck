@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check an ADIF log before you submit it — adifcheck web checker</title>
+<meta name="description" content="Check an ADIF ham-radio log before you submit it to LoTW, eQSL or a contest. Free, no install, nothing is uploaded: the real adifcheck checker runs in your browser against the ADIF 3.1.8 specification.">
+<style>
+  :root{--ink:#1c2733;--muted:#5a6a78;--line:#d4dde4;--bg:#f6f8fa;--panel:#fff;--accent:#1f4e79;--ok:#1d7a3a;--bad:#b3261e;--warn:#9a6a00}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  main{max-width:880px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:28px;margin:0 0 4px} h1 .name{color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 18px}
+  label{font-weight:600;display:block;margin-bottom:6px}
+  textarea{width:100%;min-height:220px;resize:vertical;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);background:#fbfcfd}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  button{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;padding:9px 18px}
+  button.secondary{background:#fff;color:var(--accent)} button:disabled{opacity:.55;cursor:wait}
+  .status{color:var(--muted)} .verdict{font-size:20px;font-weight:700;margin:0 0 6px}
+  .verdict.valid{color:var(--ok)} .verdict.invalid{color:var(--bad)}
+  ul.findings{margin:8px 0 0;padding-left:20px} ul.findings li{margin:5px 0}
+  .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;color:#fff}
+  .tag.error{background:var(--bad)} .tag.warning{background:var(--warn)}
+  .rule{color:var(--muted);font-size:13px} .hidden{display:none}
+  .fineprint{color:var(--muted);font-size:14px} a{color:var(--accent)}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #ddd;font-size:.9rem;color:#555}
+  .packs label{display:inline;font-weight:400;margin:0 12px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="name">adifcheck</span> — check your log before you submit it</h1>
+  <p class="sub">
+    Paste or upload an ADIF log (<code>.adi</code> or <code>.adx</code>) and check it
+    before you send it on — to LoTW, to eQSL, or to a contest robot. adifcheck reads
+    the log's contents against the ADIF 3.1.8 specification's own tables: the values
+    that get QSOs rejected, such as a submode written in the MODE field or a band that
+    disagrees with the frequency. It runs entirely in your browser;
+    <strong>nothing is uploaded</strong> — your log never leaves this page.
+  </p>
+
+  <div class="panel">
+    <label for="adi">ADIF log contents</label>
+    <textarea id="adi" spellcheck="false" placeholder="&lt;CALL:4&gt;W1AW &lt;QSO_DATE:8&gt;20261101 ... &lt;EOR&gt;"></textarea>
+    <div class="row packs">
+      <span>Also check:</span>
+      <label><input type="checkbox" id="lotw" checked> LoTW rules</label>
+      <label><input type="checkbox" id="eqsl" checked> eQSL rules</label>
+    </div>
+    <div class="row">
+      <button id="run" disabled>Loading the checker…</button>
+      <button id="sample" class="secondary" type="button">Try a sample log with known problems</button>
+      <span>
+        <label for="file" style="display:inline;font-weight:400;">or upload a file:</label>
+        <input id="file" type="file" accept=".adi,.adx,text/plain,application/xml">
+      </span>
+    </div>
+    <p class="status" id="status">Loading the checker (a few seconds, first visit only)…</p>
+  </div>
+
+  <div class="panel hidden" id="resultPanel">
+    <p class="verdict" id="verdict"></p>
+    <p id="summary" class="fineprint"></p>
+    <ul class="findings" id="findings"></ul>
+    <div class="row">
+      <button id="report" class="secondary" type="button">Download shareable report (HTML)</button>
+    </div>
+    <p class="fineprint">
+      The report is one self-contained HTML file with the verdict, every finding,
+      and the log that was checked — save it, or attach it where the log is discussed.
+    </p>
+  </div>
+
+  <p class="fineprint">
+    The core checks are proven from ADIF 3.1.8's own tables. The LoTW and eQSL packs
+    implement what those services document, which is a softer source than the spec,
+    and their findings cite their document, not the spec. adifcheck does not decide
+    things that are not in the file: whether a callsign is really allocated, which
+    DXCC entity it belongs to, or any service-side account state. Free and open
+    source (MIT) — <a href="https://github.com/RakTikoo/adifcheck">the adifcheck
+    repository</a> has the full limits list and the installable version.
+  </p>
+
+  <footer>
+    <p><a href="index.html">adifcheck</a> · <a href="check-an-adif-log-before-uploading-to-lotw.html">How to check an ADIF log before uploading to LoTW</a> · <a href="ft4-is-not-a-mode.html">“FT4” is not a mode</a></p>
+    <p><a href="https://github.com/RakTikoo/adifcheck">adifcheck by RakTikoo</a> — free and open source (MIT)</p>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+"use strict";
+const SAMPLE = "ADIF export with planted problems\n<ADIF_VER:5>3.1.8\n<PROGRAMID:7>EXAMPLE\n<EOH>\n<CALL:4>W1AW <QSO_DATE:8>20261101 <TIME_ON:6>180000 <BAND:3>20m <FREQ:5>7.074 <MODE:3>SSB <EOR>\n<CALL:5>K7ABC <QSO_DATE:8>20261301 <TIME_ON:6>181500 <BAND:3>40m <MODE:3>FT4 <EOR>\n<CALL:4>G4QQ <QSO_DATE:8>20261102 <TIME_ON:4>0905 <BAND:4>25m <MODE:3>SSB <SUBMODE:3>FT4 <EOR>\n";
+let pyodide=null, lastResult=null, lastText="", lastName="log.adi";
+const $=(id)=>document.getElementById(id);
+async function init(){
+  pyodide=await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
+  pyodide.FS.mkdir("/pkg"); pyodide.FS.mkdir("/pkg/adifcheck"); pyodide.FS.mkdir("/pkg/adifcheck/data");
+  for(const f of ["__init__.py","__main__.py","cli.py","core.py","report.py"]){
+    const r=await fetch("py/adifcheck/"+f); if(!r.ok) throw new Error("could not load "+f);
+    pyodide.FS.writeFile("/pkg/adifcheck/"+f, await r.text());
+  }
+  for(const f of ["adif318.json","eqsl.json"]){
+    const r=await fetch("py/adifcheck/data/"+f); if(!r.ok) throw new Error("could not load data "+f);
+    pyodide.FS.writeFile("/pkg/adifcheck/data/"+f, await r.text());
+  }
+  pyodide.runPython("import sys; sys.path.insert(0,'/pkg')");
+  $("status").textContent="Checker ready. It runs the same code as the adifcheck tool you can install, here in your browser.";
+  const b=$("run"); b.disabled=false; b.textContent="Check log";
+}
+function esc(s){return String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function packs(){ const p=[]; if($("lotw").checked) p.push("lotw"); if($("eqsl").checked) p.push("eqsl"); return p; }
+async function runCheck(){
+  const text=$("adi").value;
+  if(!text.trim()){ $("status").textContent="Paste a log, upload a file, or use the sample first."; return; }
+  lastText=text;
+  pyodide.globals.set("log_text", text); pyodide.globals.set("fname", lastName); pyodide.globals.set("pack_list", packs());
+  const jsonText=pyodide.runPython([
+    "import json",
+    "from adifcheck import core",
+    "try:",
+    "    _p=core.parse_bytes(log_text.encode('utf-8'), fname, force_adx=fname.lower().endswith('.adx'))",
+    "    _fs=core.check_parsed(_p, set(pack_list.to_py()))",
+    "    _labels={r.number: core.record_label(r) for r in _p.records}",
+    "    _out={'records': len(_p.records), 'findings':[{'record':f.record,'severity':f.severity,'field':f.field,'rule':f.rule,'message':f.message,'ref':f.ref,'pack':f.pack,'label':_labels.get(f.record,'')} for f in _fs]}",
+    "except core.AdifError as e:",
+    "    _out={'error': str(e)}",
+    "json.dumps(_out)"
+  ].join("\n"));
+  lastResult=JSON.parse(jsonText); showResult();
+}
+function showResult(){
+  const r=lastResult, panel=$("resultPanel"); panel.classList.remove("hidden");
+  const v=$("verdict");
+  if(r.error){ v.textContent="CAN'T CHECK"; v.className="verdict invalid"; $("summary").textContent=r.error; $("findings").innerHTML=""; return; }
+  const errs=r.findings.filter(f=>f.severity==="error").length, warns=r.findings.length-errs;
+  v.textContent=errs?("FAIL — "+errs+" error"+(errs===1?"":"s")):("PASS — no errors"+(warns?(", "+warns+" warning"+(warns===1?"":"s")):""));
+  v.className="verdict "+(errs?"invalid":"valid");
+  $("summary").textContent="Checked "+lastName+": "+r.records+" record"+(r.records===1?"":"s")+", "+r.findings.length+" finding"+(r.findings.length===1?"":"s")+".";
+  const ul=$("findings"); ul.innerHTML="";
+  if(!r.findings.length){const li=document.createElement("li"); li.textContent="No findings. No QSO in this log breaks a rule adifcheck checks."; ul.appendChild(li);}
+  for(const f of r.findings){
+    const li=document.createElement("li");
+    const where=f.record?("record "+f.record+(f.label?" ("+f.label+")":"")):"header/file";
+    li.innerHTML='<span class="tag '+esc(f.severity)+'">'+esc(f.severity)+'</span>'+esc(where)+": "+(f.field?esc(f.field)+": ":"")+esc(f.message)+' <span class="rule">['+esc(f.ref)+']</span>';
+    ul.appendChild(li);
+  }
+  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function buildReport(){
+  pyodide.globals.set("log_text", lastText); pyodide.globals.set("fname", lastName); pyodide.globals.set("pack_list", packs());
+  pyodide.globals.set("when", new Date().toISOString().slice(0,16).replace("T"," ")+" UTC");
+  return pyodide.runPython([
+    "from adifcheck import core, __version__",
+    "from adifcheck.report import build_html_report",
+    "_p=core.parse_bytes(log_text.encode('utf-8'), fname, force_adx=fname.lower().endswith('.adx'))",
+    "_fs=core.check_parsed(_p, set(pack_list.to_py()))",
+    "_labels={r.number: core.record_label(r) for r in _p.records}",
+    "_errs=sum(1 for f in _fs if f.severity=='error'); _warns=len(_fs)-_errs",
+    "def _msg(f):",
+    "    _w=f'record {f.record}' if f.record else 'header/file'",
+    "    _l=_labels.get(f.record,'')",
+    "    _w+=f' ({_l})' if _l else ''",
+    "    return f\"{fname} — {_w}: {f.field+': ' if f.field else ''}{f.message} [{f.ref}]\"",
+    "build_html_report(tool='adifcheck', version=__version__, repo_url='https://github.com/RakTikoo/adifcheck', verdict_label='FAIL' if _errs else 'PASS', verdict_class='invalid' if _errs else 'valid', summary=f'Checked 1 file(s), {len(_p.records)} records: {_errs} error(s), {_warns} warning(s).', findings=[(f.severity, f.rule, _msg(f)) for f in _fs], artefact_label='Log(s) checked', artefact_text='--- '+fname+' ---\\n'+log_text[:20000], when=when)"
+  ].join("\n"));
+}
+$("run").addEventListener("click", runCheck);
+$("sample").addEventListener("click", ()=>{ $("adi").value=SAMPLE; lastName="sample-messy.adi"; if(pyodide) runCheck(); });
+$("file").addEventListener("change", async (ev)=>{ const file=ev.target.files[0]; if(!file) return; lastName=file.name; $("adi").value=await file.text(); if(pyodide) runCheck(); });
+$("report").addEventListener("click", ()=>{ if(!lastResult||lastResult.error) return; const blob=new Blob([buildReport()],{type:"text/html"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="adifcheck-report-"+lastName.replace(/\.(adi|adx)$/i,"")+".html"; a.click(); URL.revokeObjectURL(a.href); });
+init().catch((err)=>{ $("status").textContent="The checker could not be loaded ("+err.message+"). Check your connection and reload the page."; });
+</script>
+</body>
+</html>
