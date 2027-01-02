@@ -19,8 +19,9 @@ import json
 import os
 import sys
 
-from . import core
+from . import __version__, core
 from .core import AdifError
+from .report import build_html_report
 
 
 def build_parser():
@@ -44,6 +45,9 @@ def build_parser():
                         help="treat warnings as failures too")
     parser.add_argument("--json", action="store_true",
                         help="print findings as JSON")
+    parser.add_argument("--report-html", metavar="PATH",
+                        help="also write one self-contained shareable "
+                             "HTML report page to PATH")
     return parser
 
 
@@ -113,6 +117,7 @@ def _main(argv=None):
 
     worst = 0
     json_out = []
+    report_files = []
     for path, problem in expand_inputs(args.files):
         shown = "(stdin)" if path == "-" else path
         if problem is not None:
@@ -133,6 +138,7 @@ def _main(argv=None):
             continue
         errors = [f for f in findings if f.severity == "error"]
         warnings = [f for f in findings if f.severity == "warning"]
+        report_files.append((shown, parsed, findings, labels))
         if errors or (args.strict and warnings):
             worst = max(worst, 1)
         if args.json:
@@ -162,6 +168,45 @@ def _main(argv=None):
             print("result: clean — no findings")
     if args.json:
         print(json.dumps(json_out, indent=1))
+    if getattr(args, "report_html", None):
+        all_findings = []
+        artefact_parts = []
+        total_records = total_errors = total_warnings = 0
+        for shown, parsed, findings, labels in report_files:
+            total_records += len(parsed.records)
+            total_errors += sum(1 for f in findings if f.severity == "error")
+            total_warnings += sum(1 for f in findings if f.severity == "warning")
+            for f in findings:
+                where = f"record {f.record}" if f.record else "header/file"
+                label = labels.get(f.record, "")
+                if label:
+                    where += f" ({label})"
+                fld = f"{f.field}: " if f.field else ""
+                all_findings.append((f.severity, f.rule,
+                                     f"{shown} — {where}: {fld}{f.message} [{f.ref}]"))
+            try:
+                with open(shown, encoding="utf-8", errors="replace") as fh:
+                    artefact_parts.append(f"--- {shown} ---\n" + fh.read(20000))
+            except OSError:
+                artefact_parts.append(f"--- {shown} ---\n(could not re-read)")
+        page = build_html_report(
+            tool="adifcheck", version=__version__,
+            repo_url="https://github.com/RakTikoo/adifcheck",
+            verdict_label="FAIL" if total_errors else "PASS",
+            verdict_class="invalid" if total_errors else "valid",
+            summary=(f"Checked {len(report_files)} file(s), {total_records} "
+                     f"records: {total_errors} error(s), {total_warnings} "
+                     f"warning(s)."),
+            findings=all_findings,
+            artefact_label="Log(s) checked",
+            artefact_text="\n\n".join(artefact_parts))
+        try:
+            with open(args.report_html, "w", encoding="utf-8") as fh:
+                fh.write(page)
+            print(f"HTML report: {args.report_html}")
+        except OSError as exc:
+            print(f"error: could not write HTML report: {exc}", file=sys.stderr)
+            return 2
     return worst
 
 

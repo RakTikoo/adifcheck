@@ -689,3 +689,20 @@ class TestParseBytes(unittest.TestCase):
         raw = (ROOT / "examples" / "clean.adi").read_bytes()
         parsed = core.parse_bytes(raw, "(memory)")
         self.assertEqual(len(parsed.records), 4)
+
+class TestHtmlReport(unittest.TestCase):
+    def test_report_html_written_from_real_findings(self):
+        import os
+        import tempfile
+        from adifcheck.cli import main as cli_main
+        with tempfile.TemporaryDirectory() as td:
+            out = os.path.join(td, "report.html")
+            code = cli_main([str(ROOT / "examples" / "messy.adi"),
+                             "--report-html", out])
+            self.assertEqual(code, 1)
+            page = Path(out).read_text(encoding="utf-8")
+        self.assertTrue(page.startswith("<!DOCTYPE html>"))
+        self.assertIn("adifcheck report", page)
+        self.assertIn("FAIL", page)
+        self.assertIn("FT4", page)
+        self.assertNotIn("<script", page)

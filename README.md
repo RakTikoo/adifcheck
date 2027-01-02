@@ -281,3 +281,7 @@ published upload requirements, extracted from their content-spec page.
 ## License
 
 MIT. Free and open source.
+
+## Shareable HTML report
+
+`--report-html report.html` also writes one self-contained HTML report page — the verdict, every finding in plain words, and the log that was checked, with the date and tool version. It has no scripts and no external resources, so it can be saved or shared as-is.
