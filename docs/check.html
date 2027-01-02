@@ -28,6 +28,7 @@
   code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
   footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #ddd;font-size:.9rem;color:#555}
   .packs label{display:inline;font-weight:400;margin:0 12px 0 0}
+  .panel.dragging{outline:2px dashed var(--accent);outline-offset:-6px}
 </style>
 </head>
 <body>
@@ -42,14 +43,16 @@
     <strong>nothing is uploaded</strong> — your log never leaves this page.
   </p>
 
-  <div class="panel">
+  <div class="panel" id="dropPanel">
     <label for="adi">ADIF log contents</label>
     <textarea id="adi" spellcheck="false" placeholder="&lt;CALL:4&gt;W1AW &lt;QSO_DATE:8&gt;20261101 ... &lt;EOR&gt;"></textarea>
+    <p class="fineprint" style="margin:8px 0 0">You can also drag a log file onto this panel and drop it — it is checked as soon as it loads.</p>
     <div class="row packs">
       <span>Also check:</span>
       <label><input type="checkbox" id="lotw" checked> LoTW rules</label>
       <label><input type="checkbox" id="eqsl" checked> eQSL rules</label>
     </div>
+    <p class="fineprint" style="margin:6px 0 0">Untick a pack to skip that service's extra rules. The core ADIF specification checks always run.</p>
     <div class="row">
       <button id="run" disabled>Loading the checker…</button>
       <button id="sample" class="secondary" type="button">Try a sample log with known problems</button>
@@ -58,6 +61,7 @@
         <input id="file" type="file" accept=".adi,.adx,text/plain,application/xml">
       </span>
     </div>
+    <p class="fineprint" style="margin:8px 0 0">Uploading a file, dropping one, or trying the sample runs the check straight away. Pasted text runs when you press “Check log”.</p>
     <p class="status" id="status">Loading the checker (a few seconds, first visit only)…</p>
   </div>
 
@@ -94,7 +98,7 @@
 <script>
 "use strict";
 const SAMPLE = "ADIF export with planted problems\n<ADIF_VER:5>3.1.8\n<PROGRAMID:7>EXAMPLE\n<EOH>\n<CALL:4>W1AW <QSO_DATE:8>20261101 <TIME_ON:6>180000 <BAND:3>20m <FREQ:5>7.074 <MODE:3>SSB <EOR>\n<CALL:5>K7ABC <QSO_DATE:8>20261301 <TIME_ON:6>181500 <BAND:3>40m <MODE:3>FT4 <EOR>\n<CALL:4>G4QQ <QSO_DATE:8>20261102 <TIME_ON:4>0905 <BAND:4>25m <MODE:3>SSB <SUBMODE:3>FT4 <EOR>\n";
-let pyodide=null, lastResult=null, lastText="", lastName="log.adi";
+let pyodide=null, lastResult=null, lastText="", lastName="log.adi", sourceDesc="pasted text", loadedText=null;
 const $=(id)=>document.getElementById(id);
 async function init(){
   pyodide=await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
@@ -117,6 +121,7 @@ async function runCheck(){
   const text=$("adi").value;
   if(!text.trim()){ $("status").textContent="Paste a log, upload a file, or use the sample first."; return; }
   lastText=text;
+  if(sourceDesc==="pasted text"){ lastName=/^\s*<\?xml|<adx[\s>]/i.test(text)?"pasted-log.adx":"pasted-log.adi"; }
   pyodide.globals.set("log_text", text); pyodide.globals.set("fname", lastName); pyodide.globals.set("pack_list", packs());
   const jsonText=pyodide.runPython([
     "import json",
@@ -125,7 +130,7 @@ async function runCheck(){
     "    _p=core.parse_bytes(log_text.encode('utf-8'), fname, force_adx=fname.lower().endswith('.adx'))",
     "    _fs=core.check_parsed(_p, set(pack_list.to_py()))",
     "    _labels={r.number: core.record_label(r) for r in _p.records}",
-    "    _out={'records': len(_p.records), 'findings':[{'record':f.record,'severity':f.severity,'field':f.field,'rule':f.rule,'message':f.message,'ref':f.ref,'pack':f.pack,'label':_labels.get(f.record,'')} for f in _fs]}",
+    "    _out={'records': len(_p.records), 'record_numbers':[r.number for r in _p.records], 'findings':[{'record':f.record,'severity':f.severity,'field':f.field,'rule':f.rule,'message':f.message,'ref':f.ref,'pack':f.pack,'label':_labels.get(f.record,'')} for f in _fs]}",
     "except core.AdifError as e:",
     "    _out={'error': str(e)}",
     "json.dumps(_out)"
@@ -139,12 +144,24 @@ function showResult(){
   const errs=r.findings.filter(f=>f.severity==="error").length, warns=r.findings.length-errs;
   v.textContent=errs?("FAIL — "+errs+" error"+(errs===1?"":"s")):("PASS — no errors"+(warns?(", "+warns+" warning"+(warns===1?"":"s")):""));
   v.className="verdict "+(errs?"invalid":"valid");
-  $("summary").textContent="Checked "+lastName+": "+r.records+" record"+(r.records===1?"":"s")+", "+r.findings.length+" finding"+(r.findings.length===1?"":"s")+".";
+  const shown=sourceDesc==="pasted text"?"the pasted text":(sourceDesc==="sample"?"the sample log":lastName);
+  const dirty=new Set(r.findings.map(f=>f.record).filter(n=>n));
+  const clean=(r.record_numbers||[]).filter(n=>!dirty.has(n));
+  let cleanText="";
+  if(r.records){ cleanText=" "+clean.length+" of "+r.records+" record"+(r.records===1?"":"s")+" clean — no problems found in "+(clean.length===1?"it":"them")+(clean.length&&clean.length<=12?(" (record"+(clean.length===1?"":"s")+" "+clean.join(", ")+")"):"")+"."; }
+  $("summary").textContent="Checked "+shown+": "+r.records+" record"+(r.records===1?"":"s")+", "+r.findings.length+" finding"+(r.findings.length===1?"":"s")+"."+cleanText;
   const ul=$("findings"); ul.innerHTML="";
   if(!r.findings.length){const li=document.createElement("li"); li.textContent="No findings. No QSO in this log breaks a rule adifcheck checks."; ul.appendChild(li);}
-  for(const f of r.findings){
-    const li=document.createElement("li");
-    const where=f.record?("record "+f.record+(f.label?" ("+f.label+")":"")):"header/file";
+  const groups=new Map();
+  for(const f of r.findings){ const k=[f.severity,f.rule,f.field,f.message,f.ref].join("|"); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(f); }
+  for(const g of groups.values()){
+    const f=g[0], li=document.createElement("li");
+    let where;
+    if(g.length===1){ where=f.record?("record "+f.record+(f.label?" ("+f.label+")":"")):"header/file"; }
+    else{
+      const recs=g.map(x=>x.record).filter(n=>n);
+      where=recs.length===g.length?("records "+(recs.length<=8?recs.join(", "):(recs.slice(0,8).join(", ")+" +"+(recs.length-8)+" more"))):(g.length+" places");
+    }
     li.innerHTML='<span class="tag '+esc(f.severity)+'">'+esc(f.severity)+'</span>'+esc(where)+": "+(f.field?esc(f.field)+": ":"")+esc(f.message)+' <span class="rule">['+esc(f.ref)+']</span>';
     ul.appendChild(li);
   }
@@ -169,8 +186,14 @@ function buildReport(){
   ].join("\n"));
 }
 $("run").addEventListener("click", runCheck);
-$("sample").addEventListener("click", ()=>{ $("adi").value=SAMPLE; lastName="sample-messy.adi"; if(pyodide) runCheck(); });
-$("file").addEventListener("change", async (ev)=>{ const file=ev.target.files[0]; if(!file) return; lastName=file.name; $("adi").value=await file.text(); if(pyodide) runCheck(); });
+$("adi").addEventListener("input", ()=>{ if($("adi").value!==loadedText){ sourceDesc="pasted text"; } });
+$("sample").addEventListener("click", ()=>{ $("adi").value=SAMPLE; loadedText=SAMPLE; sourceDesc="sample"; lastName="sample-messy.adi"; if(pyodide) runCheck(); });
+async function loadFile(file){ if(!file) return; lastName=file.name; sourceDesc="file"; loadedText=await file.text(); $("adi").value=loadedText; if(pyodide) runCheck(); }
+$("file").addEventListener("change", (ev)=>{ loadFile(ev.target.files[0]); });
+const dropPanel=$("dropPanel");
+["dragenter","dragover"].forEach(t=>dropPanel.addEventListener(t,(ev)=>{ ev.preventDefault(); dropPanel.classList.add("dragging"); }));
+["dragleave","drop"].forEach(t=>dropPanel.addEventListener(t,(ev)=>{ ev.preventDefault(); dropPanel.classList.remove("dragging"); }));
+dropPanel.addEventListener("drop",(ev)=>{ const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0]; if(f) loadFile(f); });
 $("report").addEventListener("click", ()=>{ if(!lastResult||lastResult.error) return; const blob=new Blob([buildReport()],{type:"text/html"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="adifcheck-report-"+lastName.replace(/\.(adi|adx)$/i,"")+".html"; a.click(); URL.revokeObjectURL(a.href); });
 init().catch((err)=>{ $("status").textContent="The checker could not be loaded ("+err.message+"). Check your connection and reload the page."; });
 </script>
