@@ -65,5 +65,7 @@ def build_html_report(*, tool: str, version: str, repo_url: str,
         f"<h2>Findings</h2>{findings_html}"
         f"<h2>{_esc(artefact_label)}</h2><pre>{_esc(artefact_text)}</pre>"
         f"<p>{_esc(tool)} is free and open source (MIT): {_esc(repo_url)}</p>"
+        f"<p><small>Checked by <a href=\"https://raktikoo.github.io/tools/"
+        f"{_esc(tool)}/\">{_esc(tool)}</a></small></p>"
         "</body></html>\n"
     )
