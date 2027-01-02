@@ -17,6 +17,8 @@ times, and the cross-field rules — and, optionally, against the documented
 acceptance rules of LoTW and eQSL. Each finding names the record, the
 field, what's wrong, and the source the rule comes from.
 
+**Web page:** https://raktikoo.github.io/tools/adifcheck/
+
 ## Install
 
 ```console
